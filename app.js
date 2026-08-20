@@ -124,6 +124,10 @@ function navigateTo(page) {
     case "dashboard":
       renderDashboard();
       break;
+    case "kasir":
+      renderKasirProducts();
+      renderCart();
+      break;
     case "produk":
       renderProducts();
       break;
@@ -910,6 +914,20 @@ function renderDashboard() {
 // REPORTS
 // ==========================================
 
+let currentReportPeriod = "hari";
+let chartIncomeExpense = null;
+let chartCategories = null;
+let chartDailyTrend = null;
+
+function setReportPeriod(period) {
+  currentReportPeriod = period;
+  // Update tabs
+  document.querySelectorAll(".period-tab").forEach((tab) => {
+    tab.classList.toggle("active", tab.dataset.period === period);
+  });
+  renderReports();
+}
+
 function initReportFilters() {
   const data = getStoreData();
   const allDates = [
@@ -917,8 +935,6 @@ function initReportFilters() {
     ...data.outgoing.map((t) => t.date),
     ...data.finance.map((f) => f.date),
   ];
-
-  if (allDates.length === 0) return;
 
   const years = [...new Set(allDates.map((d) => new Date(d).getFullYear()))].sort(
     (a, b) => b - a
@@ -933,9 +949,7 @@ function initReportFilters() {
 
   monthSelect.innerHTML =
     '<option value="">Semua Bulan</option>' +
-    months
-      .map((m, i) => `<option value="${i}">${m}</option>`)
-      .join("");
+    months.map((m, i) => `<option value="${i}">${m}</option>`).join("");
 
   yearSelect.innerHTML =
     '<option value="">Semua Tahun</option>' +
@@ -944,18 +958,28 @@ function initReportFilters() {
 
 function renderReports() {
   const data = getStoreData();
+  const today = todayStr();
+  const { month, year } = getCurrentMonthYear();
   const filterMonth = document.getElementById("reportMonth").value;
   const filterYear = document.getElementById("reportYear").value;
 
-  function matchesFilter(dateStr) {
+  // Determine which dates to show based on quick period tab
+  function matchesPeriod(dateStr) {
+    const d = new Date(dateStr);
     const my = getMonthYear(dateStr);
+
+    if (currentReportPeriod === "hari") return dateStr === today;
+    if (currentReportPeriod === "bulan") return my.month === month && my.year === year;
+    if (currentReportPeriod === "tahun") return my.year === year;
+
+    // Fallback: apply month/year dropdown filters
     if (filterMonth !== "" && my.month !== parseInt(filterMonth)) return false;
     if (filterYear !== "" && my.year !== parseInt(filterYear)) return false;
     return true;
   }
 
-  const filteredFinance = data.finance.filter((f) => matchesFilter(f.date));
-  const filteredOutgoing = data.outgoing.filter((o) => matchesFilter(o.date));
+  const filteredFinance = data.finance.filter((f) => matchesPeriod(f.date));
+  const filteredOutgoing = data.outgoing.filter((o) => matchesPeriod(o.date));
 
   const totalIncome = filteredFinance
     .filter((f) => f.type === "Pemasukan")
@@ -964,54 +988,576 @@ function renderReports() {
     .filter((f) => f.type === "Pengeluaran")
     .reduce((sum, f) => sum + f.amount, 0);
 
-  document.getElementById("reportIncome").textContent =
-    formatCurrency(totalIncome);
-  document.getElementById("reportExpense").textContent =
-    formatCurrency(totalExpense);
-  document.getElementById("reportProfit").textContent = formatCurrency(
-    totalIncome - totalExpense
-  );
-  document.getElementById("reportTransactions").textContent =
-    filteredFinance.length;
+  document.getElementById("reportIncome").textContent = formatCurrency(totalIncome);
+  document.getElementById("reportExpense").textContent = formatCurrency(totalExpense);
+  document.getElementById("reportProfit").textContent = formatCurrency(totalIncome - totalExpense);
+  document.getElementById("reportTransactions").textContent = filteredFinance.length;
+
+  // === CHARTS ===
+  renderIncomeExpenseChart(filteredFinance);
+  renderCategoryChart(filteredFinance);
+  renderDailyTrendChart(filteredFinance, filteredOutgoing);
 
   // Best selling products
   const salesMap = {};
   filteredOutgoing.forEach((o) => {
     if (!salesMap[o.productId]) {
-      salesMap[o.productId] = {
-        name: o.productName,
-        totalQty: 0,
-        totalRevenue: 0,
-      };
+      salesMap[o.productId] = { name: o.productName, totalQty: 0, totalRevenue: 0 };
     }
     salesMap[o.productId].totalQty += o.qty;
     salesMap[o.productId].totalRevenue += o.total;
   });
 
-  const bestSelling = Object.values(salesMap).sort(
-    (a, b) => b.totalQty - a.totalQty
-  );
+  const bestSelling = Object.values(salesMap).sort((a, b) => b.totalQty - a.totalQty);
 
   const tbody = document.getElementById("bestSellingBody");
-  const empty = document.getElementById("bestSellingEmpty");
+  const emptyEl = document.getElementById("bestSellingEmpty");
   if (bestSelling.length === 0) {
     tbody.innerHTML = "";
-    empty.style.display = "block";
+    emptyEl.style.display = "block";
   } else {
-    empty.style.display = "none";
+    emptyEl.style.display = "none";
     tbody.innerHTML = bestSelling
-      .map(
-        (p, i) => `
+      .map((p, i) => `
         <tr>
           <td>${i + 1}</td>
           <td><strong>${escapeHtml(p.name)}</strong></td>
           <td>${p.totalQty}</td>
           <td><strong>${formatCurrency(p.totalRevenue)}</strong></td>
         </tr>
-      `
-      )
+      `)
       .join("");
   }
+}
+
+function renderIncomeExpenseChart(financeData) {
+  const canvas = document.getElementById("chartIncomeExpense");
+  const emptyEl = document.getElementById("chartIncomeEmpty");
+  if (!canvas) return;
+
+  if (financeData.length === 0) {
+    canvas.style.display = "none";
+    emptyEl.style.display = "block";
+    if (chartIncomeExpense) { chartIncomeExpense.destroy(); chartIncomeExpense = null; }
+    return;
+  }
+  canvas.style.display = "block";
+  emptyEl.style.display = "none";
+
+  const totalIncome = financeData.filter((f) => f.type === "Pemasukan").reduce((s, f) => s + f.amount, 0);
+  const totalExpense = financeData.filter((f) => f.type === "Pengeluaran").reduce((s, f) => s + f.amount, 0);
+
+  if (chartIncomeExpense) chartIncomeExpense.destroy();
+  chartIncomeExpense = new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: ["Pemasukan", "Pengeluaran"],
+      datasets: [
+        {
+          label: "Jumlah (Rp)",
+          data: [totalIncome, totalExpense],
+          backgroundColor: ["rgba(5, 150, 105, 0.8)", "rgba(220, 38, 38, 0.8)"],
+          borderColor: ["rgba(5, 150, 105, 1)", "rgba(220, 38, 38, 1)"],
+          borderWidth: 2,
+          borderRadius: 8,
+          barPercentage: 0.5,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => formatCurrency(ctx.raw),
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (val) => {
+              if (val >= 1000000) return (val / 1000000).toFixed(1) + "jt";
+              if (val >= 1000) return (val / 1000).toFixed(0) + "rb";
+              return val;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderCategoryChart(financeData) {
+  const canvas = document.getElementById("chartCategories");
+  const emptyEl = document.getElementById("chartCategoryEmpty");
+  if (!canvas) return;
+
+  if (financeData.length === 0) {
+    canvas.style.display = "none";
+    emptyEl.style.display = "block";
+    if (chartCategories) { chartCategories.destroy(); chartCategories = null; }
+    return;
+  }
+  canvas.style.display = "block";
+  emptyEl.style.display = "none";
+
+  // Aggregate by category
+  const catMap = {};
+  financeData.forEach((f) => {
+    const key = f.category || "Lainnya";
+    catMap[key] = (catMap[key] || 0) + f.amount;
+  });
+
+  const labels = Object.keys(catMap);
+  const values = Object.values(catMap);
+  const colors = [
+    "#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed",
+    "#0891b2", "#f0a500", "#ec4899", "#84cc16", "#6366f1",
+  ];
+
+  if (chartCategories) chartCategories.destroy();
+  chartCategories = new Chart(canvas, {
+    type: "doughnut",
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          data: values,
+          backgroundColor: colors.slice(0, labels.length),
+          borderWidth: 2,
+          borderColor: "#fff",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { padding: 12, usePointStyle: true, pointStyleWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ${ctx.label}: ${formatCurrency(ctx.raw)}`,
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderDailyTrendChart(financeData, outgoingData) {
+  const canvas = document.getElementById("chartDailyTrend");
+  const emptyEl = document.getElementById("chartTrendEmpty");
+  if (!canvas) return;
+
+  const hasData = financeData.length > 0 || outgoingData.length > 0;
+  if (!hasData) {
+    canvas.style.display = "none";
+    emptyEl.style.display = "block";
+    if (chartDailyTrend) { chartDailyTrend.destroy(); chartDailyTrend = null; }
+    return;
+  }
+  canvas.style.display = "block";
+  emptyEl.style.display = "none";
+
+  // Build daily income map
+  const dailyIncome = {};
+  financeData.filter((f) => f.type === "Pemasukan").forEach((f) => {
+    dailyIncome[f.date] = (dailyIncome[f.date] || 0) + f.amount;
+  });
+
+  // Build daily expense map
+  const dailyExpense = {};
+  financeData.filter((f) => f.type === "Pengeluaran").forEach((f) => {
+    dailyExpense[f.date] = (dailyExpense[f.date] || 0) + f.amount;
+  });
+
+  // Get all unique dates and sort
+  const allDates = [...new Set([...Object.keys(dailyIncome), ...Object.keys(dailyExpense)])].sort();
+
+  const labels = allDates.map((d) => {
+    const dt = new Date(d);
+    return dt.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+  });
+
+  if (chartDailyTrend) chartDailyTrend.destroy();
+  chartDailyTrend = new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: "Pemasukan",
+          data: allDates.map((d) => dailyIncome[d] || 0),
+          borderColor: "rgba(5, 150, 105, 1)",
+          backgroundColor: "rgba(5, 150, 105, 0.15)",
+          fill: true,
+          tension: 0.4,
+          pointRadius: 4,
+          pointBackgroundColor: "rgba(5, 150, 105, 1)",
+        },
+        {
+          label: "Pengeluaran",
+          data: allDates.map((d) => dailyExpense[d] || 0),
+          borderColor: "rgba(220, 38, 38, 1)",
+          backgroundColor: "rgba(220, 38, 38, 0.1)",
+          fill: true,
+          tension: 0.4,
+          pointRadius: 4,
+          pointBackgroundColor: "rgba(220, 38, 38, 1)",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "top", labels: { usePointStyle: true, pointStyleWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ${ctx.dataset.label}: ${formatCurrency(ctx.raw)}`,
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (val) => {
+              if (val >= 1000000) return (val / 1000000).toFixed(1) + "jt";
+              if (val >= 1000) return (val / 1000).toFixed(0) + "rb";
+              return val;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+// ==========================================
+// KASIR / POS - Cart State
+// ==========================================
+
+let cart = [];
+let kasirCategoryFilter = "Semua";
+let receiptCounter = 0;
+
+function generateReceiptNo() {
+  receiptCounter++;
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `VS${y}${m}${d}-${String(receiptCounter).padStart(3, "0")}`;
+}
+
+function renderKasirProducts() {
+  const data = getStoreData();
+  const search = (document.getElementById("kasirSearch")?.value || "").toLowerCase();
+
+  let products = data.products.filter((p) => p.stock > 0);
+  if (search) {
+    products = products.filter(
+      (p) => p.name.toLowerCase().includes(search) || p.category.toLowerCase().includes(search)
+    );
+  }
+  if (kasirCategoryFilter !== "Semua") {
+    products = products.filter((p) => p.category === kasirCategoryFilter);
+  }
+
+  // Build category filter pills
+  const categories = [...new Set(data.products.filter((p) => p.stock > 0).map((p) => p.category))].filter(Boolean);
+  const filterEl = document.getElementById("kasirCategoryFilter");
+  filterEl.innerHTML =
+    `<button class="category-pill ${kasirCategoryFilter === "Semua" ? "active" : ""}" onclick="setKasirCategory('Semua')">Semua</button>` +
+    categories.map((c) => `<button class="category-pill ${kasirCategoryFilter === c ? "active" : ""}" onclick="setKasirCategory('${escapeHtml(c)}')">${escapeHtml(c)}</button>`).join("");
+
+  // Render product grid
+  const grid = document.getElementById("kasirProductGrid");
+  const empty = document.getElementById("kasirProductEmpty");
+
+  if (products.length === 0) {
+    grid.innerHTML = "";
+    empty.style.display = "block";
+    return;
+  }
+
+  empty.style.display = "none";
+  grid.innerHTML = products
+    .map((p) => {
+      const stockClass = p.stock <= p.minStock ? "low" : "";
+      const stockLabel = p.stock <= p.minStock ? `(Stok rendah!)` : `(Stok: ${p.stock})`;
+      return `
+        <div class="kasir-product-card" onclick="addToCart(${p.id})" title="Klik untuk menambah ke keranjang">
+          <div class="kasir-product-icon"><i class="bi bi-box-seam"></i></div>
+          <div class="product-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+          <div class="product-price">${formatCurrency(p.sellPrice)}</div>
+          <div class="product-stock ${stockClass}">${stockLabel}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  // Update today's transaction count
+  const today = todayStr();
+  const todayCount = data.outgoing.filter((o) => o.date === today).length + cart.length;
+  document.getElementById("kasirTransCount").textContent = `${todayCount} transaksi hari ini`;
+}
+
+function setKasirCategory(cat) {
+  kasirCategoryFilter = cat;
+  renderKasirProducts();
+}
+
+function addToCart(productId) {
+  const data = getStoreData();
+  const product = data.products.find((p) => p.id === productId);
+  if (!product || product.stock <= 0) return;
+
+  const existing = cart.find((item) => item.productId === productId);
+  if (existing) {
+    if (existing.qty >= product.stock) {
+      showToast(`Stok ${product.name} tidak cukup!`, "error");
+      return;
+    }
+    existing.qty++;
+  } else {
+    cart.push({ productId, name: product.name, price: product.sellPrice, qty: 1 });
+  }
+
+  renderCart();
+  renderKasirProducts();
+}
+
+function updateCartQty(productId, delta) {
+  const data = getStoreData();
+  const product = data.products.find((p) => p.id === productId);
+  const item = cart.find((i) => i.productId === productId);
+  if (!item || !product) return;
+
+  const newQty = item.qty + delta;
+  if (newQty <= 0) {
+    cart = cart.filter((i) => i.productId !== productId);
+  } else if (newQty > product.stock) {
+    showToast(`Stok ${product.name} tidak cukup! (Maks: ${product.stock})`, "error");
+    return;
+  } else {
+    item.qty = newQty;
+  }
+
+  renderCart();
+}
+
+function clearCart() {
+  if (cart.length === 0) return;
+  cart = [];
+  document.getElementById("kasirPayment").value = "";
+  renderCart();
+  renderKasirProducts();
+  showToast("Keranjang dikosongkan", "info");
+}
+
+function renderCart() {
+  const container = document.getElementById("kasirCartItems");
+  const totalItemsEl = document.getElementById("cartTotalItems");
+  const totalPriceEl = document.getElementById("cartTotalPrice");
+  const paymentEl = document.getElementById("kasirPayment");
+  const checkoutBtn = document.getElementById("kasirCheckoutBtn");
+  const changeRow = document.getElementById("kasirChangeRow");
+  const changeEl = document.getElementById("cartChange");
+
+  if (cart.length === 0) {
+    container.innerHTML = '<p class="empty-state" style="padding:2rem 1rem;font-size:0.85rem;">Keranjang kosong. Klik produk untuk menambah.</p>';
+    totalItemsEl.textContent = "0";
+    totalPriceEl.textContent = formatCurrency(0);
+    checkoutBtn.disabled = true;
+    changeRow.style.display = "none";
+    return;
+  }
+
+  container.innerHTML = cart
+    .map((item) => {
+      const lineTotal = item.price * item.qty;
+      return `
+        <div class="cart-item">
+          <div class="cart-item-info">
+            <div class="cart-item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+            <div class="cart-item-price">${formatCurrency(item.price)} / pcs</div>
+          </div>
+          <div class="cart-item-qty">
+            <button onclick="updateCartQty(${item.productId}, -1)">-</button>
+            <span>${item.qty}</span>
+            <button onclick="updateCartQty(${item.productId}, 1)">+</button>
+          </div>
+          <div class="cart-item-total">${formatCurrency(lineTotal)}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const totalItems = cart.reduce((s, i) => s + i.qty, 0);
+  const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  totalItemsEl.textContent = totalItems;
+  totalPriceEl.textContent = formatCurrency(totalPrice);
+
+  // Check payment and change
+  const payment = parseInt(paymentEl.value) || 0;
+  if (payment >= totalPrice && payment > 0) {
+    changeRow.style.display = "flex";
+    changeEl.textContent = formatCurrency(payment - totalPrice);
+    checkoutBtn.disabled = false;
+  } else {
+    changeRow.style.display = "none";
+    checkoutBtn.disabled = cart.length === 0;
+  }
+}
+
+function updateCartSummary() {
+  renderCart();
+}
+
+function checkoutKasir() {
+  if (cart.length === 0) return;
+
+  const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const payment = parseInt(document.getElementById("kasirPayment").value) || 0;
+
+  if (payment < totalPrice) {
+    showToast("Jumlah bayar kurang!", "error");
+    return;
+  }
+
+  const data = getStoreData();
+  const today = todayStr();
+
+  // Process each cart item
+  cart.forEach((item) => {
+    const product = data.products.find((p) => p.id === item.productId);
+    if (!product) return;
+
+    // Check stock again
+    if (item.qty > product.stock) {
+      showToast(`Stok ${product.name} tidak cukup!`, "error");
+      return;
+    }
+
+    // Save outgoing record
+    data.outgoing.push({
+      id: generateId("nextOutgoingId"),
+      date: today,
+      productId: item.productId,
+      productName: item.name,
+      qty: item.qty,
+      price: item.price,
+      total: item.price * item.qty,
+      note: "Penjualan kasir",
+      createdAt: new Date().toISOString(),
+    });
+
+    // Update product stock
+    const pidx = data.products.findIndex((p) => p.id === item.productId);
+    data.products[pidx].stock -= item.qty;
+
+    // Auto-create finance record for income
+    data.finance.push({
+      id: generateId("nextFinanceId"),
+      date: today,
+      type: "Pemasukan",
+      category: "Penjualan Kasir",
+      amount: item.price * item.qty,
+      note: `${item.name} x${item.qty} (kasir)`,
+      createdAt: new Date().toISOString(),
+    });
+  });
+
+  saveStoreData(data);
+
+  // Generate receipt
+  const receiptNo = generateReceiptNo();
+  const change = payment - totalPrice;
+  showReceipt(receiptNo, cart, totalPrice, payment, change);
+
+  // Clear cart
+  cart = [];
+  document.getElementById("kasirPayment").value = "";
+  renderCart();
+  renderKasirProducts();
+  showToast("Transaksi berhasil! Struk telah dibuat.", "success");
+}
+
+// ==========================================
+// RECEIPT
+// ==========================================
+
+function showReceipt(receiptNo, items, total, payment, change) {
+  document.getElementById("receiptNo").textContent = receiptNo;
+  const now = new Date();
+  document.getElementById("receiptDate").textContent = now.toLocaleString("id-ID", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+
+  document.getElementById("receiptItems").innerHTML = items
+    .map((item) => {
+      const lineTotal = item.price * item.qty;
+      return `
+        <div class="receipt-item">
+          <div class="receipt-item-line1">
+            <span>${escapeHtml(item.name)}</span>
+            <span>${formatCurrency(lineTotal)}</span>
+          </div>
+          <div class="receipt-item-line2">  ${item.qty} x ${formatCurrency(item.price)}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  document.getElementById("receiptTotal").textContent = formatCurrency(total);
+  document.getElementById("receiptPay").textContent = formatCurrency(payment);
+  document.getElementById("receiptChange").textContent = formatCurrency(change);
+
+  openModal("receiptModal");
+}
+
+function printReceipt() {
+  const receiptContent = document.getElementById("receiptContent").innerHTML;
+  const printWindow = window.open("", "_blank", "width=400,height=600");
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Struk VEZEIN STORE</title>
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Courier New', Courier, monospace; font-size: 13px; padding: 12px; color: #1a1a1a; }
+        .receipt-paper { max-width: 340px; margin: 0 auto; }
+        .receipt-header { text-align: center; margin-bottom: 8px; }
+        .receipt-store-name { font-size: 18px; font-weight: 800; letter-spacing: 2px; }
+        .receipt-store-info { font-size: 11px; color: #666; margin-top: 2px; }
+        .receipt-divider { text-align: center; color: #999; margin: 8px 0; letter-spacing: 1px; }
+        .receipt-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        .receipt-items { margin: 8px 0; }
+        .receipt-item { margin-bottom: 6px; }
+        .receipt-item-line1 { display: flex; justify-content: space-between; }
+        .receipt-item-line2 { font-size: 11px; color: #888; }
+        .receipt-totals { margin-top: 8px; }
+        .receipt-total-row { font-weight: 800; font-size: 14px; border-top: 1px dashed #333; padding-top: 5px; }
+        .receipt-change-row { font-weight: 700; }
+        .receipt-footer { text-align: center; font-size: 11px; color: #888; margin-top: 12px; }
+      </style>
+    </head>
+    <body>
+      <div class="receipt-paper">${receiptContent}</div>
+      <script>window.onload = function() { window.print(); window.close(); }</script>
+    </body>
+    </html>
+  `);
+  printWindow.document.close();
 }
 
 // ==========================================
