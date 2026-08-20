@@ -1,193 +1,657 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
   <head>
-    <!-- Required meta tags -->
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-    <!-- Bootstrap CSS -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VEZEIN STORE — Sistem Manajemen Toko</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous" />
-
-    <!-- My CSS -->
     <link rel="stylesheet" href="style.css" />
-
-    <title>My Portofolio</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   </head>
-  <body id="home">
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow fixed-top">
-      <div class="container">
-        <a class="navbar-brand" href="#home">Ve Zein</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
+  <body>
+    <!-- Overlay for mobile sidebar -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="store-logo">
+          <i class="bi bi-shop"></i>
+        </div>
+        <h2 class="store-name">VEZEIN STORE</h2>
+        <p class="store-tagline">Sistem Manajemen Toko</p>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="#dashboard" class="nav-link active" data-page="dashboard">
+          <i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span>
+        </a>
+        <a href="#kasir" class="nav-link" data-page="kasir">
+          <i class="bi bi-cash-register"></i><span>Kasir</span>
+        </a>
+        <a href="#produk" class="nav-link" data-page="produk">
+          <i class="bi bi-box-seam-fill"></i><span>Produk</span>
+        </a>
+        <a href="#barang-masuk" class="nav-link" data-page="barang-masuk">
+          <i class="bi bi-arrow-down-circle-fill"></i><span>Barang Masuk</span>
+        </a>
+        <a href="#barang-keluar" class="nav-link" data-page="barang-keluar">
+          <i class="bi bi-arrow-up-circle-fill"></i><span>Barang Keluar</span>
+        </a>
+        <a href="#keuangan" class="nav-link" data-page="keuangan">
+          <i class="bi bi-wallet2"></i><span>Keuangan</span>
+        </a>
+        <a href="#laporan" class="nav-link" data-page="laporan">
+          <i class="bi bi-file-bar-graph-fill"></i><span>Laporan</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <p>&copy; 2026 VEZEIN STORE</p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <button class="sidebar-toggle d-md-none" onclick="toggleSidebar()">
+          <i class="bi bi-list"></i>
         </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto">
-            <li class="nav-item">
-              <a class="nav-link active" aria-current="page" href="#home">Home</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="#About">About</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="#Projects">Projects</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="#contact">Contact</a>
-            </li>
-          </ul>
+        <div class="topbar-right">
+          <span class="topbar-date" id="currentDate"></span>
+          <div class="topbar-user">
+            <i class="bi bi-person-circle"></i>
+            <span>Admin</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Container -->
+      <div class="page-container">
+
+        <!-- ===== DASHBOARD ===== -->
+        <section class="page active" id="page-dashboard">
+          <div class="page-header">
+            <h1>Dashboard</h1>
+            <p class="text-muted">Ringkasan data toko hari ini</p>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-card stat-blue">
+              <div class="stat-icon"><i class="bi bi-box-seam"></i></div>
+              <div class="stat-info">
+                <h3 id="statTotalProduk">0</h3>
+                <p>Total Produk</p>
+              </div>
+            </div>
+            <div class="stat-card stat-orange">
+              <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+              <div class="stat-info">
+                <h3 id="statStokRendah">0</h3>
+                <p>Stok Rendah</p>
+              </div>
+            </div>
+            <div class="stat-card stat-green">
+              <div class="stat-icon"><i class="bi bi-arrow-down-circle"></i></div>
+              <div class="stat-info">
+                <h3 id="statBarangMasuk">0</h3>
+                <p>Barang Masuk (Bulan Ini)</p>
+              </div>
+            </div>
+            <div class="stat-card stat-red">
+              <div class="stat-icon"><i class="bi bi-arrow-up-circle"></i></div>
+              <div class="stat-info">
+                <h3 id="statBarangKeluar">0</h3>
+                <p>Barang Keluar (Bulan Ini)</p>
+              </div>
+            </div>
+            <div class="stat-card stat-teal">
+              <div class="stat-icon"><i class="bi bi-cash-stack"></i></div>
+              <div class="stat-info">
+                <h3 id="statPemasukan">Rp 0</h3>
+                <p>Pemasukan (Bulan Ini)</p>
+              </div>
+            </div>
+            <div class="stat-card stat-purple">
+              <div class="stat-icon"><i class="bi bi-cash"></i></div>
+              <div class="stat-info">
+                <h3 id="statPengeluaran">Rp 0</h3>
+                <p>Pengeluaran (Bulan Ini)</p>
+              </div>
+            </div>
+          </div>
+          <!-- Low Stock Alert -->
+          <div class="section-card" id="lowStockSection">
+            <div class="section-header">
+              <h2><i class="bi bi-exclamation-circle text-warning"></i> Stok Menipis</h2>
+            </div>
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>Nama Produk</th><th>Stok Saat Ini</th><th>Stok Minimum</th><th>Status</th></tr>
+                </thead>
+                <tbody id="lowStockTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="lowStockEmpty" style="display:none;">Semua stok dalam kondisi aman.</p>
+          </div>
+          <!-- Recent Transactions -->
+          <div class="section-card">
+            <div class="section-header">
+              <h2><i class="bi bi-clock-history"></i> Transaksi Terakhir</h2>
+            </div>
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>Tanggal</th><th>Jenis</th><th>Produk</th><th>Jumlah</th><th>Harga</th></tr>
+                </thead>
+                <tbody id="recentTransTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="recentTransEmpty" style="display:none;">Belum ada transaksi.</p>
+          </div>
+        </section>
+
+        <!-- ===== KASIR (POS) ===== -->
+        <section class="page" id="page-kasir">
+          <div class="page-header">
+            <h1><i class="bi bi-cash-register" style="color:var(--accent)"></i> Kasir / POS</h1>
+            <div class="kasir-header-info">
+              <span class="kasir-trans-count" id="kasirTransCount">0 transaksi hari ini</span>
+            </div>
+          </div>
+          <div class="kasir-layout">
+            <!-- Product Grid -->
+            <div class="kasir-products">
+              <div class="search-bar">
+                <i class="bi bi-search"></i>
+                <input type="text" id="kasirSearch" placeholder="Cari produk untuk dijual..." oninput="renderKasirProducts()" />
+              </div>
+              <div class="kasir-category-filter" id="kasirCategoryFilter"></div>
+              <div class="kasir-product-grid" id="kasirProductGrid"></div>
+              <p class="empty-state" id="kasirProductEmpty" style="display:none;">Tidak ada produk tersedia. Tambahkan produk terlebih dahulu di menu Produk.</p>
+            </div>
+            <!-- Cart Sidebar -->
+            <div class="kasir-cart">
+              <div class="kasir-cart-header">
+                <h3><i class="bi bi-cart3"></i> Keranjang</h3>
+                <button class="btn-sm-custom btn-delete" onclick="clearCart()" title="Kosongkan">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+              <div class="kasir-cart-items" id="kasirCartItems">
+                <p class="empty-state" style="padding:2rem 1rem;font-size:0.85rem;">Keranjang kosong. Klik produk untuk menambah.</p>
+              </div>
+              <div class="kasir-cart-summary">
+                <div class="kasir-summary-row">
+                  <span>Total Item</span>
+                  <span id="cartTotalItems">0</span>
+                </div>
+                <div class="kasir-summary-row kasir-summary-total">
+                  <span>Total Harga</span>
+                  <span id="cartTotalPrice">Rp 0</span>
+                </div>
+              </div>
+              <div class="kasir-cart-actions">
+                <div class="kasir-payment-row">
+                  <label>Bayar (Rp)</label>
+                  <input type="number" id="kasirPayment" class="form-input" placeholder="0" min="0" oninput="updateCartSummary()" />
+                </div>
+                <div class="kasir-summary-row kasir-summary-change" id="kasirChangeRow" style="display:none;">
+                  <span>Kembalian</span>
+                  <span id="cartChange">Rp 0</span>
+                </div>
+                <button class="kasir-checkout-btn" id="kasirCheckoutBtn" onclick="checkoutKasir()" disabled>
+                  <i class="bi bi-check-circle"></i> Bayar & Cetak Struk
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== PRODUK ===== -->
+        <section class="page" id="page-produk">
+          <div class="page-header">
+            <h1>Produk</h1>
+            <button class="btn-primary-custom" onclick="openModal('productModal')">
+              <i class="bi bi-plus-lg"></i> Tambah Produk
+            </button>
+          </div>
+          <!-- Search -->
+          <div class="search-bar">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchProduct" placeholder="Cari produk..." oninput="renderProducts()" />
+          </div>
+          <div class="section-card">
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr>
+                    <th>No</th><th>Nama Produk</th><th>Kategori</th><th>Harga Beli</th><th>Harga Jual</th><th>Stok</th><th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="productTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="productEmpty" style="display:none;">Belum ada produk. Klik "Tambah Produk" untuk menambah.</p>
+          </div>
+        </section>
+
+        <!-- ===== BARANG MASUK ===== -->
+        <section class="page" id="page-barang-masuk">
+          <div class="page-header">
+            <h1>Barang Masuk</h1>
+            <button class="btn-primary-custom" onclick="openModal('incomingModal')">
+              <i class="bi bi-plus-lg"></i> Tambah Barang Masuk
+            </button>
+          </div>
+          <div class="search-bar">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchIncoming" placeholder="Cari barang masuk..." oninput="renderIncoming()" />
+          </div>
+          <div class="section-card">
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>No</th><th>Tanggal</th><th>Produk</th><th>Jumlah</th><th>Harga Beli</th><th>Total</th><th>Keterangan</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="incomingTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="incomingEmpty" style="display:none;">Belum ada barang masuk.</p>
+          </div>
+        </section>
+
+        <!-- ===== BARANG KELUAR ===== -->
+        <section class="page" id="page-barang-keluar">
+          <div class="page-header">
+            <h1>Barang Keluar</h1>
+            <button class="btn-primary-custom" onclick="openModal('outgoingModal')">
+              <i class="bi bi-plus-lg"></i> Tambah Barang Keluar
+            </button>
+          </div>
+          <div class="search-bar">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchOutgoing" placeholder="Cari barang keluar..." oninput="renderOutgoing()" />
+          </div>
+          <div class="section-card">
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>No</th><th>Tanggal</th><th>Produk</th><th>Jumlah</th><th>Harga Jual</th><th>Total</th><th>Keterangan</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="outgoingTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="outgoingEmpty" style="display:none;">Belum ada barang keluar.</p>
+          </div>
+        </section>
+
+        <!-- ===== KEUANGAN ===== -->
+        <section class="page" id="page-keuangan">
+          <div class="page-header">
+            <h1>Keuangan</h1>
+            <button class="btn-primary-custom" onclick="openModal('financeModal')">
+              <i class="bi bi-plus-lg"></i> Tambah Transaksi
+            </button>
+          </div>
+          <!-- Finance Summary Cards -->
+          <div class="finance-summary">
+            <div class="finance-card finance-income">
+              <i class="bi bi-arrow-down-left"></i>
+              <div>
+                <h4 id="financeTotalIncome">Rp 0</h4>
+                <p>Total Pemasukan</p>
+              </div>
+            </div>
+            <div class="finance-card finance-expense">
+              <i class="bi bi-arrow-up-right"></i>
+              <div>
+                <h4 id="financeTotalExpense">Rp 0</h4>
+                <p>Total Pengeluaran</p>
+              </div>
+            </div>
+            <div class="finance-card finance-profit">
+              <i class="bi bi-graph-up-arrow"></i>
+              <div>
+                <h4 id="financeProfit">Rp 0</h4>
+                <p>Profit / Laba</p>
+              </div>
+            </div>
+          </div>
+          <div class="search-bar">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchFinance" placeholder="Cari transaksi keuangan..." oninput="renderFinance()" />
+          </div>
+          <div class="section-card">
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Jumlah</th><th>Keterangan</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="financeTableBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="financeEmpty" style="display:none;">Belum ada transaksi keuangan.</p>
+          </div>
+        </section>
+
+        <!-- ===== LAPORAN ===== -->
+        <section class="page" id="page-laporan">
+          <div class="page-header">
+            <h1>Laporan</h1>
+            <div class="report-filters">
+              <select id="reportMonth" class="form-select-custom" onchange="renderReports()">
+                <option value="">Semua Bulan</option>
+              </select>
+              <select id="reportYear" class="form-select-custom" onchange="renderReports()">
+                <option value="">Semua Tahun</option>
+              </select>
+            </div>
+          </div>
+          <!-- Quick Period Tabs -->
+          <div class="report-period-tabs">
+            <button class="period-tab active" data-period="hari" onclick="setReportPeriod('hari')">Hari Ini</button>
+            <button class="period-tab" data-period="bulan" onclick="setReportPeriod('bulan')">Bulan Ini</button>
+            <button class="period-tab" data-period="tahun" onclick="setReportPeriod('tahun')">Tahun Ini</button>
+          </div>
+          <!-- Report Cards -->
+          <div class="stats-grid">
+            <div class="stat-card stat-teal">
+              <div class="stat-icon"><i class="bi bi-cash-stack"></i></div>
+              <div class="stat-info">
+                <h3 id="reportIncome">Rp 0</h3>
+                <p>Total Pemasukan</p>
+              </div>
+            </div>
+            <div class="stat-card stat-purple">
+              <div class="stat-icon"><i class="bi bi-cash"></i></div>
+              <div class="stat-info">
+                <h3 id="reportExpense">Rp 0</h3>
+                <p>Total Pengeluaran</p>
+              </div>
+            </div>
+            <div class="stat-card stat-green">
+              <div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div>
+              <div class="stat-info">
+                <h3 id="reportProfit">Rp 0</h3>
+                <p>Laba Bersih</p>
+              </div>
+            </div>
+            <div class="stat-card stat-blue">
+              <div class="stat-icon"><i class="bi bi-receipt"></i></div>
+              <div class="stat-info">
+                <h3 id="reportTransactions">0</h3>
+                <p>Total Transaksi Keuangan</p>
+              </div>
+            </div>
+          </div>
+          <!-- Charts -->
+          <div class="charts-grid">
+            <div class="section-card chart-card">
+              <div class="section-header">
+                <h2><i class="bi bi-bar-chart-fill text-info"></i> Pemasukan vs Pengeluaran</h2>
+              </div>
+              <div class="chart-wrapper"><canvas id="chartIncomeExpense"></canvas></div>
+              <p class="empty-state" id="chartIncomeEmpty" style="display:none;">Belum ada data keuangan.</p>
+            </div>
+            <div class="section-card chart-card">
+              <div class="section-header">
+                <h2><i class="bi bi-pie-chart-fill text-warning"></i> Kategori Transaksi</h2>
+              </div>
+              <div class="chart-wrapper"><canvas id="chartCategories"></canvas></div>
+              <p class="empty-state" id="chartCategoryEmpty" style="display:none;">Belum ada data kategori.</p>
+            </div>
+          </div>
+          <div class="section-card chart-card">
+            <div class="section-header">
+              <h2><i class="bi bi-graph-up text-success"></i> Tren Penjualan Harian</h2>
+            </div>
+            <div class="chart-wrapper"><canvas id="chartDailyTrend"></canvas></div>
+            <p class="empty-state" id="chartTrendEmpty" style="display:none;">Belum ada data tren.</p>
+          </div>
+          <!-- Best Selling Products -->
+          <div class="section-card">
+            <div class="section-header">
+              <h2><i class="bi bi-trophy-fill text-warning"></i> Produk Terlaris</h2>
+            </div>
+            <div class="table-responsive">
+              <table class="table-custom">
+                <thead>
+                  <tr><th>No</th><th>Nama Produk</th><th>Total Terjual</th><th>Total Pendapatan</th></tr>
+                </thead>
+                <tbody id="bestSellingBody"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="bestSellingEmpty" style="display:none;">Belum ada data penjualan.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ===== MODALS ===== -->
+
+    <!-- Add/Edit Product Modal -->
+    <div class="modal-overlay" id="productModal">
+      <div class="modal-content-custom">
+        <div class="modal-header-custom">
+          <h2 id="productModalTitle">Tambah Produk</h2>
+          <button class="modal-close" onclick="closeModal('productModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom">
+          <input type="hidden" id="productId" />
+          <div class="form-group">
+            <label>Nama Produk</label>
+            <input type="text" id="productName" class="form-input" placeholder="Masukkan nama produk" />
+          </div>
+          <div class="form-group">
+            <label>Kategori</label>
+            <input type="text" id="productCategory" class="form-input" placeholder="Contoh: Makanan, Minuman, Elektronik" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Harga Beli (Rp)</label>
+              <input type="number" id="productBuyPrice" class="form-input" placeholder="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Harga Jual (Rp)</label>
+              <input type="number" id="productSellPrice" class="form-input" placeholder="0" min="0" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Stok Saat Ini</label>
+              <input type="number" id="productStock" class="form-input" placeholder="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label>Stok Minimum</label>
+              <input type="number" id="productMinStock" class="form-input" placeholder="5" min="0" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('productModal')">Batal</button>
+          <button class="btn-primary-custom" onclick="saveProduct()">Simpan</button>
         </div>
       </div>
-    </nav>
-    <!-- Akhir Navbar -->
+    </div>
 
-    <!-- Jumbotron -->
-    <section class="jumbotron text-center">
-      <img src="img/1628337122601.jpg" alt="Ve Zein" width="200" class="rounded-circle img-thumbnail" />
-      <h1 class="display-4">Ve Zein</h1>
-      <p class="lead">Designer | Programer</p>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
-        <path
-          fill="#ffffff"
-          fill-opacity="1"
-          d="M0,160L60,149.3C120,139,240,117,360,144C480,171,600,245,720,266.7C840,288,960,256,1080,224C1200,192,1320,160,1380,144L1440,128L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"
-        ></path>
-      </svg>
-    </section>
-    <!-- Akhir Jumbotron -->
-
-    <!-- About -->
-    <section id="About">
-      <div class="countainer">
-        <div class="row text-center mb-3">
-          <div class="col">
-            <h2>About Me</h2>
+    <!-- Add Incoming Modal -->
+    <div class="modal-overlay" id="incomingModal">
+      <div class="modal-content-custom">
+        <div class="modal-header-custom">
+          <h2>Tambah Barang Masuk</h2>
+          <button class="modal-close" onclick="closeModal('incomingModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom">
+          <div class="form-group">
+            <label>Tanggal</label>
+            <input type="date" id="incomingDate" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label>Produk</label>
+            <select id="incomingProduct" class="form-input"></select>
+          </div>
+          <div class="form-group">
+            <label>Jumlah</label>
+            <input type="number" id="incomingQty" class="form-input" placeholder="0" min="1" />
+          </div>
+          <div class="form-group">
+            <label>Harga Beli per Unit (Rp)</label>
+            <input type="number" id="incomingPrice" class="form-input" placeholder="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Keterangan</label>
+            <input type="text" id="incomingNote" class="form-input" placeholder="Contoh: Restock dari supplier" />
           </div>
         </div>
-        <div class="row justify-content-center fs-5 text-center">
-          <div class="col-md-4">
-            <p>Lorem ipsum dolor, sit amet consectetur adipisicing elit. Magnam, cumque. Veritatis iusto inventore distinctio corporis at quam ex molestiae velit.</p>
-          </div>
-          <div class="col-md-4">
-            <p>Lorem ipsum dolor sit amet consectetur, adipisicing elit. Ea corporis unde ad, expedita corrupti quisquam porro eligendi maxime iusto voluptatibus repudiandae esse aut blanditiis eaque.</p>
-          </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('incomingModal')">Batal</button>
+          <button class="btn-primary-custom" onclick="saveIncoming()">Simpan</button>
         </div>
       </div>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
-        <path
-          fill="#e2edff"
-          fill-opacity="1"
-          d="M0,224L60,229.3C120,235,240,245,360,229.3C480,213,600,171,720,176C840,181,960,235,1080,224C1200,213,1320,139,1380,101.3L1440,64L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"
-        ></path>
-      </svg>
-    </section>
-    <!-- AKhir About -->
+    </div>
 
-    <!-- Project -->
-    <section id="Projects">
-      <div class="container">
-        <div class="row text-center mb-3">
-          <div class="col">
-            <h2>My Projects</h2>
+    <!-- Add Outgoing Modal -->
+    <div class="modal-overlay" id="outgoingModal">
+      <div class="modal-content-custom">
+        <div class="modal-header-custom">
+          <h2>Tambah Barang Keluar</h2>
+          <button class="modal-close" onclick="closeModal('outgoingModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom">
+          <div class="form-group">
+            <label>Tanggal</label>
+            <input type="date" id="outgoingDate" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label>Produk</label>
+            <select id="outgoingProduct" class="form-input"></select>
+          </div>
+          <div class="form-group">
+            <label>Jumlah</label>
+            <input type="number" id="outgoingQty" class="form-input" placeholder="0" min="1" />
+          </div>
+          <div class="form-group">
+            <label>Harga Jual per Unit (Rp)</label>
+            <input type="number" id="outgoingPrice" class="form-input" placeholder="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Keterangan</label>
+            <input type="text" id="outgoingNote" class="form-input" placeholder="Contoh: Penjualan ke customer" />
           </div>
         </div>
-        <div class="row justify-content-center">
-          <div class="col-md-4">
-            <div class="card">
-              <img src="img/Projects/1.jpg" class="card-img-top" alt="Project 1" />
-              <div class="card-body">
-                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <img src="img/Projects/2.jpg" class="card-img-top" alt="Project 2" />
-              <div class="card-body">
-                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <img src="img/Projects/3.jpg" class="card-img-top" alt="Project 3" />
-              <div class="card-body">
-                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <img src="img/Projects/4.png" class="card-img-top" alt="Project 4" />
-              <div class="card-body">
-                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <img src="img/Projects/5.jpg" class="card-img-top" alt="Project 5" />
-              <div class="card-body">
-                <p class="card-text">Some quick example text to build on the card title and make up the bulk of the card's content.</p>
-              </div>
-            </div>
-          </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('outgoingModal')">Batal</button>
+          <button class="btn-primary-custom" onclick="saveOutgoing()">Simpan</button>
         </div>
       </div>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
-        <path
-          fill="#ffffff"
-          fill-opacity="1"
-          d="M0,96L30,90.7C60,85,120,75,180,101.3C240,128,300,192,360,218.7C420,245,480,235,540,202.7C600,171,660,117,720,128C780,139,840,213,900,208C960,203,1020,117,1080,96C1140,75,1200,117,1260,144C1320,171,1380,181,1410,186.7L1440,192L1440,320L1410,320C1380,320,1320,320,1260,320C1200,320,1140,320,1080,320C1020,320,960,320,900,320C840,320,780,320,720,320C660,320,600,320,540,320C480,320,420,320,360,320C300,320,240,320,180,320C120,320,60,320,30,320L0,320Z"
-        ></path>
-      </svg>
-    </section>
-    <!-- Akhir Project -->
+    </div>
 
-    <!-- Contact -->
-    <section id="contact">
-      <div class="container">
-        <div class="row text-center mb-3">
-          <div class="col">
-            <h2>Contact Me</h2>
+    <!-- Add Finance Modal -->
+    <div class="modal-overlay" id="financeModal">
+      <div class="modal-content-custom">
+        <div class="modal-header-custom">
+          <h2>Tambah Transaksi Keuangan</h2>
+          <button class="modal-close" onclick="closeModal('financeModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom">
+          <div class="form-group">
+            <label>Tanggal</label>
+            <input type="date" id="financeDate" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label>Jenis</label>
+            <select id="financeType" class="form-input">
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Kategori</label>
+            <input type="text" id="financeCategory" class="form-input" placeholder="Contoh: Penjualan, Belanja Stock, Operasional, Listrik" />
+          </div>
+          <div class="form-group">
+            <label>Jumlah (Rp)</label>
+            <input type="number" id="financeAmount" class="form-input" placeholder="0" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Keterangan</label>
+            <input type="text" id="financeNote" class="form-input" placeholder="Detail transaksi..." />
           </div>
         </div>
-        <div class="row justify-content-center">
-          <div class="col-md-6">
-            <form>
-              <div class="mb-3">
-                <label for="name" class="form-label">Nama</label>
-                <input type="text" class="form-control" id="name" aria-describedby="name" />
-              </div>
-              <div class="mb-3">
-                <label for="email" class="form-label">Email</label>
-                <input type="email" class="form-control" id="email" aria-describedby="email" />
-              </div>
-              <div class="mb-3">
-                <label for="pesan" class="form-label">Pesan</label>
-                <textarea class="form-control" id="Pesan" rows="3"></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary">Kirim</button>
-            </form>
-          </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('financeModal')">Batal</button>
+          <button class="btn-primary-custom" onclick="saveFinance()">Simpan</button>
         </div>
       </div>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
-        <path
-          fill="#0d6efd"
-          fill-opacity="1"
-          d="M0,32L30,58.7C60,85,120,139,180,176C240,213,300,235,360,213.3C420,192,480,128,540,133.3C600,139,660,213,720,240C780,267,840,245,900,245.3C960,245,1020,267,1080,256C1140,245,1200,203,1260,160C1320,117,1380,75,1410,53.3L1440,32L1440,320L1410,320C1380,320,1320,320,1260,320C1200,320,1140,320,1080,320C1020,320,960,320,900,320C840,320,780,320,720,320C660,320,600,320,540,320C480,320,420,320,360,320C300,320,240,320,180,320C120,320,60,320,30,320L0,320Z"
-        ></path>
-      </svg>
-    </section>
-    <!-- AKhir Contact -->
+    </div>
 
-    <!-- Footer -->
-    <footer class="bg-primary text-white p-3 text-center">
-      <p>Created with love by : <a href="https://www.facebook.com/ve.zein" class="text-white fw-bold">Ve Zein</a></p>
-    </footer>
-    <!-- AKhie Footer -->
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="deleteModal">
+      <div class="modal-content-custom modal-small">
+        <div class="modal-header-custom">
+          <h2>Konfirmasi Hapus</h2>
+          <button class="modal-close" onclick="closeModal('deleteModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom text-center">
+          <i class="bi bi-trash-fill text-danger" style="font-size: 3rem;"></i>
+          <p class="mt-3" id="deleteMessage">Apakah Anda yakin ingin menghapus data ini?</p>
+        </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('deleteModal')">Batal</button>
+          <button class="btn-danger-custom" id="deleteConfirmBtn" onclick="confirmDelete()">Hapus</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Receipt Print Modal -->
+    <div class="modal-overlay" id="receiptModal">
+      <div class="modal-content-custom modal-receipt">
+        <div class="modal-header-custom">
+          <h2><i class="bi bi-receipt-cutoff"></i> Struk Belanja</h2>
+          <button class="modal-close" onclick="closeModal('receiptModal')">&times;</button>
+        </div>
+        <div class="modal-body-custom">
+          <div class="receipt-paper" id="receiptContent">
+            <div class="receipt-header">
+              <div class="receipt-store-name">VEZEIN STORE</div>
+              <div class="receipt-store-info">Jl. [Alamat Toko]<br>Telp: [No. Telp]</div>
+              <div class="receipt-divider">================================</div>
+            </div>
+            <div class="receipt-info">
+              <div class="receipt-row"><span>No. Nota</span><span id="receiptNo">-</span></div>
+              <div class="receipt-row"><span>Tanggal</span><span id="receiptDate">-</span></div>
+              <div class="receipt-row"><span>Kasir</span><span>Admin</span></div>
+            </div>
+            <div class="receipt-divider">--------------------------------</div>
+            <div class="receipt-items" id="receiptItems"></div>
+            <div class="receipt-divider">--------------------------------</div>
+            <div class="receipt-totals">
+              <div class="receipt-row receipt-total-row"><span>TOTAL</span><span id="receiptTotal">Rp 0</span></div>
+              <div class="receipt-row"><span>BAYAR</span><span id="receiptPay">Rp 0</span></div>
+              <div class="receipt-row receipt-change-row"><span>KEMBALI</span><span id="receiptChange">Rp 0</span></div>
+            </div>
+            <div class="receipt-divider">================================</div>
+            <div class="receipt-footer">
+              Terima kasih atas kunjungan Anda!<br>
+              Barang yang sudah dibeli tidak dapat dikembalikan.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer-custom">
+          <button class="btn-secondary-custom" onclick="closeModal('receiptModal')">Tutup</button>
+          <button class="btn-primary-custom" onclick="printReceipt()"><i class="bi bi-printer"></i> Cetak Struk</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast-container" id="toastContainer"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+    <script src="app.js"></script>
   </body>
 </html>
